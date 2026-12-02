@@ -1,0 +1,16 @@
+============================================================
+SENTINEL L7 FIREWALL - GUIA RAPIDA DE USO
+============================================================
+
+CONTENIDO DEL PAQUETE:
+1. sentinel_fw.pyw         -> Codigo fuente completo (Firewall + Panel Web + Whitelist).
+2. requirements.txt        -> Dependencias exactas.
+3. 1_Instalar_y_Probar.bat -> Doble clic para instalar librerias y arrancarlo al instante.
+4. 2_Compilar_EXE.bat      -> Doble clic para generar dist\SentinelFirewall.exe.
+
+COMO PROBARLO:
+1. Descomprime esta carpeta en cualquier ruta (ej. C:\SentinelFirewall).
+2. Haz doble clic en "1_Instalar_y_Probar.bat".
+3. Acepta la ventana de permisos de Administrador (UAC).
+4. Busca el icono del escudo verde en la bandeja del sistema (junto al reloj de Windows)
+   y haz doble clic en el para abrir el Monitor Web (http://127.0.0.1:8765).

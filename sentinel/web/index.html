@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sentinel L7 Firewall · Monitor</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="title">
+    <span>🛡️ Sentinel L7 Firewall</span>
+    <span id="status-badge" class="badge warn">● CONECTANDO</span>
+  </div>
+  <div class="header-right">
+    <span id="meta" class="muted"></span>
+    <button id="btn-update" data-action="update-feeds">↻ Actualizar feeds</button>
+  </div>
+</header>
+
+<section class="grid">
+  <div class="card"><div class="card-label">Amenazas bloqueadas</div><div class="card-val val-red" id="stat-blocked">0</div></div>
+  <div class="card"><div class="card-label">Conexiones inspeccionadas</div><div class="card-val val-blue" id="stat-inspected">0</div></div>
+  <div class="card"><div class="card-label">Firmas cargadas</div><div class="card-val val-green" id="stat-signatures">0</div></div>
+  <div class="card"><div class="card-label">TCP RST inyectados</div><div class="card-val" id="stat-resets">0</div></div>
+  <div class="card"><div class="card-label">QUIC descartado</div><div class="card-val" id="stat-quic">0</div></div>
+  <div class="card"><div class="card-label">ClientHello con ECH</div><div class="card-val" id="stat-ech">0</div></div>
+</section>
+
+<section class="panels">
+  <div class="col">
+    <div class="card">
+      <h2><span>Actividad (últimos 30 min)</span>
+        <span class="legend"><i class="dot blue"></i>inspeccionadas <i class="dot red"></i>bloqueadas</span></h2>
+      <div id="chart" class="chart"></div>
+      <div id="chart-axis" class="chart-axis"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>Tráfico reciente</span><span class="muted small">actualización cada 1,5 s</span></h2>
+      <div class="toolbar">
+        <div class="seg">
+          <button class="seg-btn active" data-action="filter" data-value="all">Todo</button>
+          <button class="seg-btn" data-action="filter" data-value="blocked">Bloqueados</button>
+        </div>
+        <input type="search" id="event-search" placeholder="Filtrar por dominio o IP…" autocomplete="off">
+      </div>
+      <div class="scroll-box">
+        <table>
+          <thead><tr><th>Hora</th><th>Estado</th><th>Proto</th><th>Destino</th><th>Motivo</th><th>IP</th><th></th></tr></thead>
+          <tbody id="events-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <h2><span>Top dominios bloqueados</span></h2>
+      <div id="top-blocked"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>✅ Lista blanca</span></h2>
+      <div class="input-group">
+        <input type="text" id="white-input" data-list="whitelist" placeholder="sitio-seguro.com o IP" autocomplete="off">
+        <button class="success" data-action="add-rule" data-list="whitelist">Permitir</button>
+      </div>
+      <div class="scroll-box-sm" id="white-list"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>🚫 Bloqueo manual</span></h2>
+      <div class="input-group">
+        <input type="text" id="black-input" data-list="blacklist" placeholder="chatgpt.com, openai.com…" autocomplete="off">
+        <button class="danger" data-action="add-rule" data-list="blacklist">Bloquear</button>
+      </div>
+      <div class="scroll-box-sm" id="black-list"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>📡 Feeds de amenazas</span><span class="muted small" id="last-update"></span></h2>
+      <table><tbody id="feeds-body"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<div id="toast" class="toast"></div>
+<script src="/static/app.js" defer></script>
+</body>
+</html>
