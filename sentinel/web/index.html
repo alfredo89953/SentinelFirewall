@@ -18,69 +18,142 @@
   </div>
 </header>
 
-<section class="grid">
-  <div class="card"><div class="card-label">Amenazas bloqueadas</div><div class="card-val val-red" id="stat-blocked">0</div></div>
-  <div class="card"><div class="card-label">Conexiones inspeccionadas</div><div class="card-val val-blue" id="stat-inspected">0</div></div>
-  <div class="card"><div class="card-label">Firmas cargadas</div><div class="card-val val-green" id="stat-signatures">0</div></div>
-  <div class="card"><div class="card-label">TCP RST inyectados</div><div class="card-val" id="stat-resets">0</div></div>
-  <div class="card"><div class="card-label">QUIC descartado</div><div class="card-val" id="stat-quic">0</div></div>
-  <div class="card"><div class="card-label">ClientHello con ECH</div><div class="card-val" id="stat-ech">0</div></div>
-</section>
+<nav class="tabs">
+  <button class="tab active" data-action="tab" data-value="overview">Resumen</button>
+  <button class="tab" data-action="tab" data-value="traffic">Tráfico en vivo</button>
+  <button class="tab" data-action="tab" data-value="domains">Dominios <span id="pill-domains" class="pill"></span></button>
+  <button class="tab" data-action="tab" data-value="alerts">Alertas <span id="pill-alerts" class="pill warn"></span></button>
+</nav>
 
-<section class="panels">
-  <div class="col">
-    <div class="card">
-      <h2><span>Actividad (últimos 30 min)</span>
-        <span class="legend"><i class="dot blue"></i>inspeccionadas <i class="dot red"></i>bloqueadas</span></h2>
-      <div id="chart" class="chart"></div>
-      <div id="chart-axis" class="chart-axis"></div>
-    </div>
+<!-- ============================ RESUMEN ============================ -->
+<section id="tab-overview" class="tab-panel">
+  <div class="grid">
+    <div class="card"><div class="card-label">Amenazas bloqueadas</div><div class="card-val val-red" id="stat-blocked">0</div></div>
+    <div class="card"><div class="card-label">Conexiones inspeccionadas</div><div class="card-val val-blue" id="stat-inspected">0</div></div>
+    <div class="card"><div class="card-label">Dominios únicos vistos</div><div class="card-val" id="stat-unique">0</div></div>
+    <div class="card"><div class="card-label">Firmas cargadas</div><div class="card-val val-green" id="stat-signatures">0</div></div>
+    <div class="card"><div class="card-label">TCP RST inyectados</div><div class="card-val" id="stat-resets">0</div></div>
+    <div class="card"><div class="card-label">QUIC descartado</div><div class="card-val" id="stat-quic">0</div></div>
+    <div class="card"><div class="card-label">Destinos con ECH (ocultos)</div><div class="card-val val-amber" id="stat-ech">0</div></div>
+  </div>
 
-    <div class="card">
-      <h2><span>Tráfico reciente</span><span class="muted small">actualización cada 1,5 s</span></h2>
-      <div class="toolbar">
-        <div class="seg">
-          <button class="seg-btn active" data-action="filter" data-value="all">Todo</button>
-          <button class="seg-btn" data-action="filter" data-value="blocked">Bloqueados</button>
-        </div>
-        <input type="search" id="event-search" placeholder="Filtrar por dominio o IP…" autocomplete="off">
+  <div class="panels">
+    <div class="col">
+      <div class="card">
+        <h2><span>Actividad (últimos 30 min)</span>
+          <span class="legend"><i class="dot blue"></i>inspeccionadas <i class="dot red"></i>bloqueadas</span></h2>
+        <div id="chart" class="chart"></div>
+        <div id="chart-axis" class="chart-axis"></div>
       </div>
-      <div class="scroll-box">
+      <div class="card">
+        <h2><span>Últimos eventos</span><a href="#" class="link" data-action="tab" data-value="traffic">ver todo →</a></h2>
         <table>
-          <thead><tr><th>Hora</th><th>Estado</th><th>Proto</th><th>Destino</th><th>Motivo</th><th>IP</th><th></th></tr></thead>
-          <tbody id="events-body"></tbody>
+          <thead><tr><th>Hora</th><th>Estado</th><th>Destino</th><th>Proceso</th></tr></thead>
+          <tbody id="mini-events"></tbody>
         </table>
       </div>
     </div>
+
+    <div class="col">
+      <div class="card">
+        <h2><span>Cifrado del tráfico</span></h2>
+        <div class="split" id="proto-bar"></div>
+        <p class="muted small" id="proto-text"></p>
+      </div>
+      <div class="card">
+        <h2><span>Top procesos</span><span class="muted small" id="proc-note"></span></h2>
+        <div id="top-processes"></div>
+      </div>
+      <div class="card">
+        <h2><span>Top dominios bloqueados</span></h2>
+        <div id="top-blocked"></div>
+      </div>
+      <div class="card">
+        <h2><span>✅ Lista blanca</span></h2>
+        <div class="input-group">
+          <input type="text" id="white-input" data-list="whitelist" placeholder="sitio-seguro.com o IP" autocomplete="off">
+          <button class="success" data-action="add-rule" data-list="whitelist">Permitir</button>
+        </div>
+        <div class="scroll-box-sm" id="white-list"></div>
+      </div>
+      <div class="card">
+        <h2><span>🚫 Bloqueo manual</span></h2>
+        <div class="input-group">
+          <input type="text" id="black-input" data-list="blacklist" placeholder="chatgpt.com, openai.com…" autocomplete="off">
+          <button class="danger" data-action="add-rule" data-list="blacklist">Bloquear</button>
+        </div>
+        <div class="scroll-box-sm" id="black-list"></div>
+      </div>
+      <div class="card">
+        <h2><span>📡 Feeds de amenazas</span><span class="muted small" id="last-update"></span></h2>
+        <table><tbody id="feeds-body"></tbody></table>
+      </div>
+    </div>
   </div>
+</section>
 
-  <div class="col">
-    <div class="card">
-      <h2><span>Top dominios bloqueados</span></h2>
-      <div id="top-blocked"></div>
-    </div>
-
-    <div class="card">
-      <h2><span>✅ Lista blanca</span></h2>
-      <div class="input-group">
-        <input type="text" id="white-input" data-list="whitelist" placeholder="sitio-seguro.com o IP" autocomplete="off">
-        <button class="success" data-action="add-rule" data-list="whitelist">Permitir</button>
+<!-- ============================ TRÁFICO ============================ -->
+<section id="tab-traffic" class="tab-panel hidden">
+  <div class="card">
+    <h2><span>Tráfico en vivo</span><span class="muted small" id="traffic-count"></span></h2>
+    <div class="toolbar">
+      <div class="seg">
+        <button class="seg-btn active" data-action="traffic-filter" data-value="all">Todo</button>
+        <button class="seg-btn" data-action="traffic-filter" data-value="blocked">Bloqueados</button>
       </div>
-      <div class="scroll-box-sm" id="white-list"></div>
+      <input type="search" id="traffic-search" placeholder="Filtrar por dominio, IP o proceso…" autocomplete="off">
+      <a class="btn" href="/api/export/events.csv" download>⬇ CSV</a>
     </div>
-
-    <div class="card">
-      <h2><span>🚫 Bloqueo manual</span></h2>
-      <div class="input-group">
-        <input type="text" id="black-input" data-list="blacklist" placeholder="chatgpt.com, openai.com…" autocomplete="off">
-        <button class="danger" data-action="add-rule" data-list="blacklist">Bloquear</button>
-      </div>
-      <div class="scroll-box-sm" id="black-list"></div>
+    <div class="scroll-box tall">
+      <table>
+        <thead><tr><th>Hora</th><th>Estado</th><th>Proto</th><th>Destino</th><th>Proceso</th><th>Riesgo</th><th>Motivo</th><th>IP destino</th><th></th></tr></thead>
+        <tbody id="traffic-body"></tbody>
+      </table>
     </div>
+  </div>
+</section>
 
-    <div class="card">
-      <h2><span>📡 Feeds de amenazas</span><span class="muted small" id="last-update"></span></h2>
-      <table><tbody id="feeds-body"></tbody></table>
+<!-- ============================ DOMINIOS ============================ -->
+<section id="tab-domains" class="tab-panel hidden">
+  <div class="card">
+    <h2><span>Inventario de dominios observados</span><span class="muted small" id="domains-count"></span></h2>
+    <div class="toolbar wrap">
+      <input type="search" id="domains-search" placeholder="Buscar dominio o proceso…" autocomplete="off">
+      <select id="domains-sort">
+        <option value="hits">Más visitas</option>
+        <option value="recent">Más recientes</option>
+        <option value="blocked">Más bloqueados</option>
+        <option value="first">Vistos por primera vez</option>
+        <option value="name">Nombre (A-Z)</option>
+      </select>
+      <select id="domains-filter">
+        <option value="all">Todos</option>
+        <option value="risk">Con señales de riesgo</option>
+        <option value="blocked">Con bloqueos</option>
+        <option value="ech">Destino oculto (ECH)</option>
+        <option value="http">HTTP sin cifrar</option>
+        <option value="new">Nuevos (últimos 10 min)</option>
+      </select>
+      <a class="btn" href="/api/export/domains.csv" download>⬇ CSV</a>
+    </div>
+    <div class="scroll-box tall">
+      <table>
+        <thead><tr><th>Dominio</th><th>Visitas</th><th>Bloq.</th><th>Primera vez</th><th>Última vez</th><th>Proto</th><th>IPs</th><th>Procesos</th><th>Señales</th><th></th></tr></thead>
+        <tbody id="domains-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ALERTAS ============================ -->
+<section id="tab-alerts" class="tab-panel hidden">
+  <div class="card">
+    <h2><span>Alertas</span><span class="muted small">coincidencias con feeds, dominios sospechosos, ráfagas, ECH y fallos de feeds</span></h2>
+    <div class="scroll-box tall">
+      <table>
+        <thead><tr><th>Hora</th><th>Severidad</th><th>Tipo</th><th>Detalle</th><th></th></tr></thead>
+        <tbody id="alerts-body"></tbody>
+      </table>
     </div>
   </div>
 </section>

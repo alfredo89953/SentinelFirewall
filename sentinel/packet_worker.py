@@ -88,7 +88,8 @@ class PacketFilterWorker(threading.Thread):
 
             if flow.domain and not flow.recorded:
                 flow.recorded = True
-                self._engine.record_allowed(flow.domain, protocol, packet.dst_addr)
+                self._engine.record_allowed(flow.domain, protocol, packet.dst_addr,
+                                            src_port=packet.src_port, ech=flow.ech)
             if flow.ech and not flow.ech_noted and flow.domain:
                 flow.ech_noted = True
                 self._engine.note_ech(flow.domain)
@@ -107,7 +108,8 @@ class PacketFilterWorker(threading.Thread):
         last = self._recent_blocks.get(dedupe_key)
         if last is None or now - last > 5:
             self._recent_blocks[dedupe_key] = now
-            self._engine.report_block(host, protocol, packet.dst_addr, verdict.source)
+            self._engine.report_block(host, protocol, packet.dst_addr, verdict.source,
+                                      src_port=packet.src_port)
             if len(self._recent_blocks) > 2000:
                 cutoff = now - 5
                 self._recent_blocks = {k: v for k, v in self._recent_blocks.items() if v > cutoff}

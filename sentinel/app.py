@@ -12,6 +12,7 @@ from .dashboard import DashboardServer
 from .logging_setup import AuditLog, setup_logging
 from .notifier import Notifier
 from .packet_worker import PacketFilterWorker
+from .procinfo import ProcessResolver
 from .threat_engine import ThreatEngine
 from .tray import FirewallTray
 
@@ -60,6 +61,10 @@ def _run(paths: Paths, settings: Settings) -> int:
     notifier = Notifier(settings.notifications, settings.notify_cooldown_s)
     engine = ThreatEngine(paths, settings, audit, notifier)
     engine.load_cache()
+    engine.load_domains()
+    resolver = ProcessResolver(on_refresh=engine.backfill_processes)
+    engine.set_resolver(resolver)
+    resolver.start()
     engine.start()
 
     dashboard = DashboardServer(engine, settings.dashboard_port)
@@ -81,6 +86,7 @@ def _run(paths: Paths, settings: Settings) -> int:
         log.info("Apagando...")
         audit.write("shutdown")
         worker.stop()
+        resolver.stop()
         dashboard.stop()
         engine.stop()
 

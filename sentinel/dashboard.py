@@ -5,11 +5,14 @@ POST solo con application/json, límite de cuerpo, CSP estricta y cabeceras de s
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 import logging
 import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 from .config import DASHBOARD_HOST
 from .threat_engine import ThreatEngine
@@ -33,6 +36,28 @@ _SECURITY_HEADERS = {
     "Cache-Control": "no-store",
 }
 
+_EVENT_COLS = ["time", "action", "protocol", "domain", "dst_ip", "src_port", "process", "pid",
+               "risk", "ech", "reason"]
+_DOMAIN_COLS = ["domain", "hits", "blocked", "first_seen_str", "last_seen_str", "protocols", "ips",
+                "processes", "flags", "risk", "ech", "policy", "last_action"]
+
+
+def _csv_cell(value) -> str:
+    if isinstance(value, (list, tuple)):
+        value = ";".join(str(v) for v in value)
+    text = str(value)
+    # Neutraliza inyección de fórmulas al abrir el CSV en Excel.
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def _to_csv(columns: list[str], rows: list[dict]) -> bytes:
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(columns)
+    for row in rows:
+        writer.writerow([_csv_cell(row.get(c, "")) for c in columns])
+    return ("\ufeff" + buf.getvalue()).encode("utf-8")  # BOM: Excel detecta UTF-8
+
 
 def _load_assets() -> dict[str, tuple[bytes, str]]:
     assets = {}
@@ -53,16 +78,16 @@ def _make_handler(engine: ThreatEngine, port: int, assets: dict):
             pass
 
         # ---- helpers
-        def _send(self, status: int, body: bytes, ctype: str) -> None:
+        def _send(self, status: int, body: bytes, ctype: str, extra: dict | None = None) -> None:
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            for name, value in _SECURITY_HEADERS.items():
+            for name, value in {**_SECURITY_HEADERS, **(extra or {})}.items():
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)
 
-        def _json(self, status: int, payload: dict) -> None:
+        def _json(self, status: int, payload) -> None:
             self._send(status, json.dumps(payload).encode("utf-8"), "application/json")
 
         def _guard(self) -> bool:
@@ -75,16 +100,47 @@ def _make_handler(engine: ThreatEngine, port: int, assets: dict):
                 return False
             return True
 
+        @staticmethod
+        def _arg(qs: dict, name: str, default: str = "", maxlen: int = 100) -> str:
+            return qs.get(name, [default])[0][:maxlen]
+
+        @staticmethod
+        def _int(qs: dict, name: str, default: int, lo: int, hi: int) -> int:
+            try:
+                return max(lo, min(hi, int(qs.get(name, [default])[0])))
+            except ValueError:
+                return default
+
         # ---- métodos
         def do_GET(self):  # noqa: N802
             if not self._guard():
                 return
-            if self.path in assets:
-                body, ctype = assets[self.path]
+            parsed = urlsplit(self.path)
+            path, qs = parsed.path, parse_qs(parsed.query)
+
+            if path in assets:
+                body, ctype = assets[path]
                 self._send(200, body, ctype)
-            elif self.path == "/api/stats":
+            elif path == "/api/stats":
                 self._json(200, engine.snapshot())
-            elif self.path == "/api/health":
+            elif path == "/api/events":
+                self._json(200, engine.query_events(
+                    self._arg(qs, "action", "all"), self._arg(qs, "q"), self._int(qs, "limit", 500, 1, 1000)))
+            elif path == "/api/domains":
+                self._json(200, engine.query_domains(
+                    self._arg(qs, "sort", "hits"), self._arg(qs, "q"), self._arg(qs, "filter", "all"),
+                    self._int(qs, "limit", 500, 1, 2000)))
+            elif path == "/api/alerts":
+                self._json(200, engine.alerts())
+            elif path == "/api/export/events.csv":
+                rows = engine.query_events("all", "", 1000)
+                self._send(200, _to_csv(_EVENT_COLS, rows), "text/csv; charset=utf-8",
+                           {"Content-Disposition": 'attachment; filename="sentinel_eventos.csv"'})
+            elif path == "/api/export/domains.csv":
+                rows = engine.query_domains("hits", "", "all", 100000)["rows"]
+                self._send(200, _to_csv(_DOMAIN_COLS, rows), "text/csv; charset=utf-8",
+                           {"Content-Disposition": 'attachment; filename="sentinel_dominios.csv"'})
+            elif path == "/api/health":
                 self._json(200, {"ok": True})
             else:
                 self._json(404, {"ok": False, "message": "No encontrado"})
@@ -110,12 +166,13 @@ def _make_handler(engine: ThreatEngine, port: int, assets: dict):
                 self._json(400, {"ok": False, "message": "JSON inválido"})
                 return
 
-            if self.path == "/api/rules":
+            path = urlsplit(self.path).path
+            if path == "/api/rules":
                 ok, message = engine.update_rule(
                     str(data.get("list", "")), str(data.get("action", "")), str(data.get("domain", ""))
                 )
                 self._json(200 if ok else 400, {"ok": ok, "message": message})
-            elif self.path == "/api/update":
+            elif path == "/api/update":
                 engine.update_feeds_async(notify=False)
                 self._json(202, {"ok": True, "message": "Actualización iniciada"})
             else:

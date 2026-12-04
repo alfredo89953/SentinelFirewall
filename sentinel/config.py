@@ -15,9 +15,18 @@ DASHBOARD_HOST = "127.0.0.1"
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+CONFIG_VERSION = 3
+
+# URLhaus exige una Auth-Key gratuita (https://auth.abuse.ch/). Pégala en "auth_key"
+# dentro de data/config.json y reinicia. Sin clave, el feed se omite.
 DEFAULT_FEEDS = [
-    {"name": "openphish", "url": "https://openphish.com/feed.txt"},
-    {"name": "urlhaus", "url": "https://urlhaus.abuse.ch/downloads/text_online/"},
+    {"name": "openphish", "url": "https://openphish.com/feed.txt",
+     "format": "text", "enabled": True},
+    {"name": "phishing_database", "url": "https://phish.co.za/latest/phishing-domains-ACTIVE.txt",
+     "format": "text", "enabled": True},
+    {"name": "urlhaus",
+     "url": "https://urlhaus-api.abuse.ch/v2/files/exports/{auth_key}/recent.csv",
+     "format": "urlhaus_csv", "enabled": True, "auth_key": ""},
 ]
 
 
@@ -65,7 +74,9 @@ class Settings:
     feed_max_bytes: int = 64 * 1024 * 1024
     max_flows: int = 50_000
     flow_ttl_s: int = 1800
-    max_recent_events: int = 200
+    max_recent_events: int = 1000
+    domain_inventory_max: int = 20_000
+    config_version: int = CONFIG_VERSION
     feeds: list = field(default_factory=lambda: [dict(f) for f in DEFAULT_FEEDS])
 
     @classmethod
@@ -76,9 +87,15 @@ class Settings:
                 with open(path, "r", encoding="utf-8") as fh:
                     data = json.load(fh)
                 known = {f.name for f in fields(cls)}
+                outdated = data.get("config_version", 0) < CONFIG_VERSION
+                # Una config antigua conserva sus ajustes, pero adopta los feeds nuevos.
+                skip = {"feeds", "max_recent_events", "config_version"} if outdated else set()
                 for key, value in data.items():
-                    if key in known:
+                    if key in known and key not in skip:
                         setattr(settings, key, value)
+                if outdated:
+                    settings.config_version = CONFIG_VERSION
+                    settings.save(path)
             except (OSError, ValueError):
                 pass  # config corrupta: se usan los valores por defecto
         else:

@@ -63,3 +63,27 @@ input:focus { border-color: var(--blue); }
 .toast { position: fixed; bottom: 20px; right: 20px; background: var(--card); border: 1px solid var(--border);
   padding: 10px 14px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .25s; }
 .toast.show { opacity: 1; } .toast.err { border-color: var(--red); color: #fca5a5; }
+
+/* ---- v2.1: pestañas, tablas ampliadas, etiquetas ---- */
+.hidden { display: none !important; }
+.tabs { display: flex; gap: 6px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+.tab { background: transparent; color: var(--muted); border-radius: 6px 6px 0 0; padding: 9px 16px; border-bottom: 2px solid transparent; }
+.tab.active { color: var(--text); border-bottom-color: var(--blue); background: rgba(59,130,246,.08); }
+.pill { background: var(--border); color: var(--text); font-size: .7rem; border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+.pill.warn { background: rgba(245,158,11,.25); color: var(--amber); }
+.pill:empty { display: none; }
+.val-amber { color: var(--amber); }
+a.btn, .btn { background: var(--blue); color: #fff; padding: 7px 12px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: .85rem; white-space: nowrap; }
+a.link { color: var(--blue); font-size: .8rem; text-decoration: none; font-weight: 400; }
+select { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 7px 10px; border-radius: 6px; font-size: .85rem; }
+.toolbar.wrap { flex-wrap: wrap; }
+.scroll-box.tall { max-height: 68vh; }
+.tag.risk-alto, .tag.sev-alta { background: rgba(239,68,68,.25); color: #fca5a5; }
+.tag.risk-medio, .tag.sev-media { background: rgba(245,158,11,.22); color: #fcd34d; }
+.tag.risk-bajo, .tag.sev-baja { background: rgba(59,130,246,.2); color: #93c5fd; }
+.tag.flag { background: rgba(148,163,184,.15); color: #cbd5e1; margin: 0 3px 3px 0; display: inline-block; font-weight: 500; }
+.tag.ech { background: rgba(245,158,11,.18); color: #fcd34d; }
+.tag.http { background: rgba(245,158,11,.18); color: #fcd34d; }
+.split { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--border); margin-bottom: 8px; }
+.split .seg-https { background: var(--green); } .split .seg-http { background: var(--amber); }
+td.wrap { max-width: 220px; word-break: break-word; }

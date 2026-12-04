@@ -1,4 +1,46 @@
-__pycache__/
-*.pyc
+# ---- Datos de ejecución: historial de navegación, logs, claves, hostname (NUNCA subir) ----
 data/*
 !data/.gitkeep
+!data/config.example.json
+
+# ---- Secretos y entornos ----
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+secrets.*
+
+# ---- Logs y temporales ----
+*.log
+*.log.*
+*.jsonl
+*.tmp
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# ---- Editores y sistema operativo ----
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---- Capturas y paquetes (pueden mostrar tus dominios o rutas) ----
+*.zip
+*.png
+*.jpg
+*.jpeg
