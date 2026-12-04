@@ -20,6 +20,16 @@ _EXT_SNI = 0x0000
 _EXT_ECH = 0xFE0D
 
 
+# Chrome/Edge envían la extensión ECH "GREASE" (falsa) en casi todas las conexiones, así que
+# su sola presencia NO implica que el destino esté oculto. Solo cuando el SNI visible es el
+# "public_name" de un proveedor de ECH sabemos que el destino real va cifrado.
+ECH_PUBLIC_NAMES = ("cloudflare-ech.com",)
+
+
+def is_ech_public_name(host: str | None) -> bool:
+    return bool(host) and any(host == n or host.endswith("." + n) for n in ECH_PUBLIC_NAMES)
+
+
 @dataclass(frozen=True)
 class ClientHelloResult:
     # found | no_sni | incomplete | not_tls

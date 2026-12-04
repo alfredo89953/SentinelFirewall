@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field, fields
 
 APP_NAME = "Sentinel L7 Firewall"
 APP_ID = "SentinelL7Firewall"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 
 # El panel SOLO escucha en loopback. No es configurable a propósito:
 # la API no tiene autenticación.

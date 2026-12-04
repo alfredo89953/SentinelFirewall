@@ -16,6 +16,7 @@ import queue
 import re
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections import Counter, OrderedDict, deque
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ from dataclasses import dataclass
 from .config import APP_VERSION, Paths, Settings
 from .feeds import parse_feed
 from .heuristics import analyze_domain, risk_level
+from .parsers import is_ech_public_name
 from .hostnames import normalize_entry  # noqa: F401  (re-exportado)
 
 log = logging.getLogger("sentinel.engine")
@@ -90,6 +92,7 @@ class ThreatEngine:
         self._ech_logged: dict[str, float] = {}
         self._started = time.time()
         self._driver_status = "starting"
+        self._retry_delays = (2, 6)   # segundos entre reintentos de descarga
 
         self._sink: queue.Queue = queue.Queue(maxsize=5000)
         self._threads: list[threading.Thread] = []
@@ -208,11 +211,28 @@ class ThreatEngine:
             raise ValueError("feed demasiado grande")
         return parse_feed(raw.decode("utf-8", "ignore"), fmt)
 
+    def _fetch_with_retry(self, url: str, fmt: str) -> set[str]:
+        """Reintenta ante errores transitorios (5xx, 429, red). Un 4xx o un feed inválido no se reintenta."""
+        error: Exception | None = None
+        for attempt in range(len(self._retry_delays) + 1):
+            try:
+                return self._download_feed(url, fmt)
+            except urllib.error.HTTPError as exc:
+                if exc.code < 500 and exc.code != 429:
+                    raise
+                error = exc
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                error = exc
+            if attempt < len(self._retry_delays):
+                self._stop.wait(self._retry_delays[attempt])
+        raise error  # type: ignore[misc]
+
     def update_feeds(self, notify: bool = False) -> dict:
         if not self._update_lock.acquire(blocking=False):
             return {"ok": False, "busy": True}
         try:
             updated = 0
+            failed = 0
             for feed in self._settings.feeds:
                 name = feed["name"]
                 key = feed.get("auth_key") or os.environ.get(f"SENTINEL_{name.upper()}_KEY", "")
@@ -227,11 +247,12 @@ class ThreatEngine:
                         continue
                     url = url.replace("{auth_key}", key)
                 try:
-                    hosts = self._download_feed(url, feed.get("format", "text"))
+                    hosts = self._fetch_with_retry(url, feed.get("format", "text"))
                     if not hosts:
                         raise ValueError("feed vacío o formato no reconocido")
                 except Exception as exc:  # noqa: BLE001
                     message = str(exc).replace(key, "***") if key else str(exc)
+                    failed += 1
                     log.warning("Feed %s falló: %s", name, message)
                     with self._lock:
                         self._feed_status[name].update(ok=False, error=message, note="")
@@ -257,7 +278,7 @@ class ThreatEngine:
                 self._audit.write("feeds_updated", feeds_ok=updated, signatures=total)
             if notify and self._notifier:
                 self._notifier.notify_info("Listas actualizadas", f"Base de firmas: {total:,} entradas.")
-            return {"ok": updated > 0, "feeds_updated": updated, "signatures": total}
+            return {"ok": updated > 0, "feeds_updated": updated, "failed": failed, "signatures": total}
         finally:
             self._update_lock.release()
 
@@ -274,9 +295,10 @@ class ThreatEngine:
 
     def _scheduler_loop(self) -> None:
         interval = max(0.25, float(self._settings.feed_refresh_hours)) * 3600
-        self.update_feeds()
-        while not self._stop.wait(interval):
-            self.update_feeds()
+        retry_soon = 900  # si algún feed falló, reintenta en 15 min en vez de esperar horas
+        result = self.update_feeds()
+        while not self._stop.wait(retry_soon if result.get("failed") else interval):
+            result = self.update_feeds()
 
     # ------------------------------------------------------------------ veredictos
     @staticmethod
@@ -435,7 +457,7 @@ class ThreatEngine:
             self._ech_logged[sni] = now
             if len(self._ech_logged) > 1000:
                 self._ech_logged.clear()
-        log.info("ClientHello con ECH hacia %s: el SNI visible puede ser el externo", sni)
+        log.info("ECH real: el destino detrás de %s no es visible", sni)
 
     # ------------------------------------------------------------------ alertas
     def _alert(self, severity: str, kind: str, message: str, host: str, cooldown: float = 600) -> None:
@@ -512,7 +534,7 @@ class ThreatEngine:
                     rec.setdefault("last_seen", 0)
                     rec.update(hits=rec.get("hits", 0), blocked=rec.get("blocked", 0),
                                protocols=rec.get("protocols", []), ips=rec.get("ips", []),
-                               ech=rec.get("ech", False), processes=rec.get("processes", []),
+                               ech=bool(rec.get("ech")) and is_ech_public_name(rec["domain"]), processes=rec.get("processes", []),
                                last_action=rec.get("last_action", ""), reason=rec.get("reason", ""),
                                flags=flags, risk=risk_level(flags))
                     self._domains[rec["domain"]] = rec

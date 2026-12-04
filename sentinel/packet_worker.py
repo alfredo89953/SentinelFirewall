@@ -10,6 +10,7 @@ import pydivert
 from .config import Settings
 from .flows import FlowTracker
 from .packets import build_rst
+from .parsers import is_ech_public_name
 from .threat_engine import ThreatEngine, Verdict
 
 log = logging.getLogger("sentinel.worker")
@@ -86,11 +87,12 @@ class PacketFilterWorker(threading.Thread):
                 self._block(handle, packet, key, flow.domain, protocol, verdict)
                 return
 
+            ech_hidden = bool(flow.ech and is_ech_public_name(flow.domain))
             if flow.domain and not flow.recorded:
                 flow.recorded = True
                 self._engine.record_allowed(flow.domain, protocol, packet.dst_addr,
-                                            src_port=packet.src_port, ech=flow.ech)
-            if flow.ech and not flow.ech_noted and flow.domain:
+                                            src_port=packet.src_port, ech=ech_hidden)
+            if ech_hidden and not flow.ech_noted:
                 flow.ech_noted = True
                 self._engine.note_ech(flow.domain)
         except Exception:  # noqa: BLE001

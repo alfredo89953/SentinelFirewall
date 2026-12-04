@@ -164,5 +164,79 @@ class ConfigMigrationTests(unittest.TestCase):
             self.assertIn("***", status["error"])
 
 
+class FeedRetryTests(unittest.TestCase):
+    def make(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        paths = Paths(root=tmp.name)
+        paths.ensure()
+        s = Settings()
+        s.feeds = [f for f in s.feeds if f["name"] == "phishing_database"]
+        e = ThreatEngine(paths, s)
+        e._retry_delays = (0, 0)
+        return e
+
+    @staticmethod
+    def http_error(code):
+        import urllib.error
+        return urllib.error.HTTPError("https://x", code, "err", {}, None)
+
+    def test_transient_503_is_retried_until_success(self):
+        e = self.make()
+        calls = []
+        def fake(url, fmt):
+            calls.append(1)
+            if len(calls) < 3:
+                raise self.http_error(503)
+            return {"phish.example"}
+        e._download_feed = fake
+        result = e.update_feeds()
+        self.assertEqual((len(calls), result["ok"], result["failed"]), (3, True, 0))
+        self.assertTrue(e.evaluate("x.phish.example").blocked)
+
+    def test_4xx_is_not_retried(self):
+        e = self.make()
+        calls = []
+        def fake(url, fmt):
+            calls.append(1)
+            raise self.http_error(404)
+        e._download_feed = fake
+        result = e.update_feeds()
+        self.assertEqual((len(calls), result["failed"]), (1, 1))
+
+    def test_persistent_503_keeps_cached_signatures(self):
+        e = self.make()
+        e._feed_sets["phishing_database"] = {"cached.example"}
+        e._rebuild_feed_hosts()
+        e._download_feed = lambda url, fmt: (_ for _ in ()).throw(self.http_error(503))
+        result = e.update_feeds()
+        self.assertEqual(result["failed"], 1)
+        self.assertTrue(e.evaluate("cached.example").blocked)   # sigue protegiendo con la caché
+        status = e.snapshot()["feeds"][0]
+        self.assertFalse(status["ok"])
+        self.assertIn("503", status["error"])
+
+
+class EchTests(unittest.TestCase):
+    def test_public_name_detection(self):
+        from sentinel.parsers import is_ech_public_name
+        self.assertTrue(is_ech_public_name("cloudflare-ech.com"))
+        self.assertFalse(is_ech_public_name("www.google.com"))
+        self.assertFalse(is_ech_public_name(None))
+
+    def test_stale_ech_flags_are_cleared_on_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = Paths(root=tmp)
+            paths.ensure()
+            e = ThreatEngine(paths, Settings())
+            e.record_allowed("www.google.com", "HTTPS", "1.1.1.1", ech=True)
+            e.record_allowed("cloudflare-ech.com", "HTTPS", "1.1.1.2", ech=True)
+            e.save_domains()
+            again = ThreatEngine(paths, Settings())
+            again.load_domains()
+            flags = {r["domain"]: r["ech"] for r in again.query_domains()["rows"]}
+            self.assertEqual(flags, {"www.google.com": False, "cloudflare-ech.com": True})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -99,7 +99,7 @@ WinDivert (outbound TCP 80/443 con payload, UDP 443)
 | Hilo nuevo por bloqueo + I/O en la ruta de paquetes | Cola + hilo de I/O (auditoría, toasts) |
 | Escritura de listas no atómica | `tmp` + `os.replace` |
 | Bloqueo por IP inexistente | Feeds con IPs (URLhaus) y reglas por IP |
-| Feeds solo al arrancar | Refresco cada 6 h (configurable) |
+| Feeds solo al arrancar | Refresco cada 6 h (configurable); ante un fallo, 3 intentos y nuevo ciclo a los 15 min |
 | URLhaus devolvía error (endpoint retirado) | Soporte de Auth-Key, feed omitido sin clave y Phishing.Database como alternativa |
 | Sin instancia única | Mutex global |
 
@@ -120,8 +120,10 @@ falsos positivos.
 **Atribución de procesos**: WinDivert no conoce el PID, así que `psutil` refresca la tabla de
 sockets cada segundo. Las conexiones de menos de ~1 s pueden quedar sin proceso ("—").
 
-**ECH**: cuando un destino usa ECH, solo se ve el nombre externo (p. ej. el de Cloudflare). Se
-marca con la etiqueta `ECH` y en el contador "Destinos con ECH (ocultos)": son tu punto ciego.
+**ECH**: Chrome y Edge envían una extensión ECH "GREASE" (falsa) en casi todas las conexiones,
+así que su presencia no significa nada. Solo se marca `ECH` (y se alerta) cuando el SNI visible es
+el nombre público de un proveedor de ECH (hoy `cloudflare-ech.com`): ahí el destino real va cifrado
+y es tu punto ciego. La lista está en `ECH_PUBLIC_NAMES` (`parsers.py`).
 
 ## Feeds de amenazas
 
@@ -171,8 +173,8 @@ Si migras de v1, copia `custom_whitelist.txt` y `custom_blacklist.txt` a `data/`
 En el panel, "Bloqueo manual", añade: `chatgpt.com`, `openai.com`, `oaistatic.com`,
 `oaiusercontent.com`. Cada entrada cubre sus subdominios.
 
-Si sigue funcionando, mira `data/logs/sentinel.log`: si aparece
-`ClientHello con ECH hacia ...`, el navegador cifra el SNI y no es visible. Desactiva ECH por
+Si sigue funcionando, busca `cloudflare-ech.com` en la pestaña Dominios (o `ECH real` en
+`data/logs/sentinel.log`): significa que el navegador cifra el destino. Desactiva ECH por
 política y reinicia el navegador (CMD como administrador):
 
 ```bat
